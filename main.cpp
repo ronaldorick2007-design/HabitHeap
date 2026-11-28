@@ -38,7 +38,7 @@ int main() {
     server.Post("/api/messages", [](const auto& req, auto& res) {
         try {
             auto data = json::parse(req.body);
-            std::string text = data.at("text").get<std::string>();
+            std::string text = data["text"].template get<std::string>();
 
             if (text.empty() || text.size() > 500) {
                 res.status = 400;
