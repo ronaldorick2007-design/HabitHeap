@@ -1,32 +1,82 @@
-#include <iostream>
+
+#include "httplib.h"
+#include "json.hpp"
+
+#include <vector>
+#include <string>
+#include <mutex>
+#include <algorithm>
 #include <cstdlib>
-#include <netinet/in.h>
-#include <unistd.h>
+
+using json = nlohmann::json;
+
+struct Message {
+    int id;
+    std::string text;
+};
+
+std::vector<Message> messages;
+std::mutex mtx;
+int nextId = 1;
 
 int main() {
-    int server = socket(AF_INET, SOCK_STREAM, 0);
+    httplib::Server server;
 
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons(
-        std::getenv("PORT") ? atoi(std::getenv("PORT")) : 8080
-    );
+    server.set_mount_point("/", "./public");
 
-    bind(server, (sockaddr*)&addr, sizeof(addr));
-    listen(server, 10);
+    server.Get("/api/messages", [](const auto&, auto& res) {
+        std::lock_guard<std::mutex> lock(mtx);
 
-    while (true) {
-        int client = accept(server, nullptr, nullptr);
+        json result = json::array();
 
-        std::string response =
-            "HTTP/1.1 200 OK\r\n"
-            "Content-Type: text/plain\r\n"
-            "Content-Length: 12\r\n"
-            "Connection: close\r\n\r\n"
-            "Hello World!";
+        for (const auto& m : messages)
+            result.push_back({{"id", m.id}, {"text", m.text}});
 
-        send(client, response.c_str(), response.size(), 0);
-        close(client);
-    }
+        res.set_content(result.dump(), "application/json");
+    });
+
+    server.Post("/api/messages", [](const auto& req, auto& res) {
+        try {
+            auto data = json::parse(req.body);
+            std::string text = data.at("text").get<std::string>();
+
+            if (text.empty() || text.size() > 500) {
+                res.status = 400;
+                return;
+            }
+
+            std::lock_guard<std::mutex> lock(mtx);
+
+            int id = nextId++;
+            messages.push_back({id, text});
+
+            res.set_content(
+                json{{"id", id}, {"text", text}}.dump(),
+                "application/json"
+            );
+        }
+        catch (...) {
+            res.status = 400;
+        }
+    });
+
+    server.Delete(R"(/api/messages/(\d+))",
+        [](const auto& req, auto& res) {
+            int id = std::stoi(req.matches[1]);
+
+            std::lock_guard<std::mutex> lock(mtx);
+
+            std::erase_if(messages,
+                [id](const Message& m) {
+                    return m.id == id;
+                });
+
+            res.status = 204;
+        });
+
+    int port = std::getenv("PORT")
+        ? std::stoi(std::getenv("PORT"))
+        : 8080;
+
+    server.listen("0.0.0.0", port);
 }

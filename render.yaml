@@ -1,6 +1,7 @@
+
 services:
   - type: web
-    name: cpp-hello
+    name: cpp-pinboard
     runtime: docker
     plan: free
-    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/messages
