@@ -65,7 +65,7 @@ int main() {
     server.Post("/connect", [&](const auto& req, auto& res) {
         if (!authorized(req)) { res.status = 401; return; }
         try {
-            auto j = json::parse(req.body);
+            json j = json::parse(req.body);
             std::string name = j.at("client").get<std::string>();
             if (!valid_client(name)) { res.status = 400; return; }
             std::lock_guard<std::mutex> lock(mu);
@@ -82,7 +82,7 @@ int main() {
     server.Post("/send", [&](const auto& req, auto& res) {
         if (!authorized(req)) { res.status = 401; return; }
         try {
-            auto j = json::parse(req.body);
+            json j = json::parse(req.body);
             std::string name = j.at("client").get<std::string>();
             std::string text = j.at("text").get<std::string>();
             if (!valid_client(name) || text.empty() || text.size() > 100) {
@@ -119,7 +119,7 @@ int main() {
     server.Post("/disconnect", [&](const auto& req, auto& res) {
         if (!authorized(req)) { res.status = 401; return; }
         try {
-            auto j = json::parse(req.body);
+            json j = json::parse(req.body);
             std::string name = j.at("client").get<std::string>();
             std::lock_guard<std::mutex> lock(mu);
             clients.erase(std::remove_if(clients.begin(), clients.end(),
