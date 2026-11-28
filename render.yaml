@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: cpp-hello
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
