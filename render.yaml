@@ -1,7 +1,11 @@
-
 services:
   - type: web
-    name: cpp-pinboard
+    name: two-client-chat
     runtime: docker
     plan: free
-    healthCheckPath: /api/messages
+    healthCheckPath: /health
+    envVars:
+      - key: CHAT_PASSWORD
+        sync: false
+      - key: IDLE_TIMEOUT_SECONDS
+        value: "0"
